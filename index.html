@@ -1,0 +1,2030 @@
+<title>CO2 플럭스 와이어 용접 시뮬레이터</title>
+<style>
+  :root{
+    --bg:#12151a;
+    --panel:#1b1f25;
+    --panel-2:#21262d;
+    --border:#333a42;
+    --text:#e7eaee;
+    --text-dim:#8992a0;
+    --text-faint:#5b6470;
+    --accent:#6fd8ff;
+    --accent-dim:rgba(111,216,255,.14);
+    --heat-hot:#fff3c4;
+    --heat-mid:#ff9d3d;
+    --heat-cool:#ff5a36;
+    --safety:#ffcc00;
+    --ok:#4ade80;
+    --ok-dim:rgba(74,222,128,.14);
+    --warn:#fbbf24;
+    --warn-dim:rgba(251,191,36,.14);
+    --crit:#f87171;
+    --crit-dim:rgba(248,113,113,.14);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 1200px 700px at 15% -10%, #1c2530 0%, transparent 55%),
+      radial-gradient(ellipse 900px 600px at 100% 110%, #1a1f16 0%, transparent 50%),
+      var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:15px;
+    line-height:1.5;
+    padding:28px 20px 60px;
+    -webkit-font-smoothing:antialiased;
+    -webkit-tap-highlight-color:transparent;
+  }
+
+  @media (max-width:640px){
+    body{padding:16px 12px 40px;font-size:14.5px;}
+  }
+
+  ::selection{background:var(--accent-dim);color:var(--accent);}
+
+  .wrap{max-width:1180px;margin:0 auto;}
+
+  /* ---------- header ---------- */
+  header{
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    gap:24px;
+    padding-bottom:18px;
+    margin-bottom:22px;
+    border-bottom:1px solid var(--border);
+    flex-wrap:wrap;
+  }
+  .brand-eyebrow{
+    font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;
+    font-size:11px;
+    letter-spacing:.16em;
+    color:var(--accent);
+    text-transform:uppercase;
+    margin:0 0 8px;
+  }
+  h1{
+    font-size:clamp(22px,3.4vw,32px);
+    font-weight:800;
+    letter-spacing:-.01em;
+    margin:0;
+    text-wrap:balance;
+    text-transform:uppercase;
+    font-stretch:condensed;
+  }
+  h1 span{color:var(--accent);}
+  .subtitle{
+    color:var(--text-dim);
+    font-size:13.5px;
+    margin:6px 0 0;
+    max-width:56ch;
+  }
+  .plate-tag{
+    font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+    font-size:11px;
+    color:var(--text-faint);
+    border:1px solid var(--border);
+    border-radius:4px;
+    padding:6px 10px;
+    white-space:nowrap;
+    letter-spacing:.04em;
+    max-width:100%;
+  }
+  @media (max-width:640px){
+    .plate-tag{white-space:normal;line-height:1.5;}
+  }
+
+  /* ---------- layout ---------- */
+  .grid{
+    display:grid;
+    grid-template-columns:340px 1fr;
+    gap:20px;
+    align-items:start;
+  }
+  @media (max-width:880px){
+    .grid{grid-template-columns:1fr;gap:16px;}
+    /* on mobile, show the simulator + readouts before the long settings panel */
+    .right-col{order:-1;}
+  }
+
+  .panel{
+    background:linear-gradient(180deg,var(--panel-2),var(--panel));
+    border:1px solid var(--border);
+    border-radius:10px;
+  }
+
+  /* ---------- controls panel ---------- */
+  .controls{padding:18px 18px 20px;}
+  .controls h2, .diag h2{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.14em;
+    color:var(--text-faint);
+    margin:0 0 14px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .controls h2::after, .diag h2::after{
+    content:"";
+    flex:1;
+    height:1px;
+    background:var(--border);
+  }
+
+  .field{margin-bottom:16px;transition:opacity .2s;}
+  .field:last-child{margin-bottom:0;}
+  .field.disabled{opacity:.4;}
+  .field.disabled input[type=range]{pointer-events:none;}
+  .field-note{
+    font-size:11px;
+    color:var(--accent);
+    margin-top:4px;
+    font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+    min-height:14px;
+  }
+  .field-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    margin-bottom:6px;
+    gap:8px;
+  }
+  .field-label{font-size:12.5px;color:var(--text-dim);}
+  .field-value{
+    font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+    font-size:13px;
+    font-weight:600;
+    color:var(--text);
+    font-variant-numeric:tabular-nums;
+  }
+  .field-value b{color:var(--accent);font-weight:700;}
+
+  input[type=range]{
+    -webkit-appearance:none;
+    width:100%;
+    height:4px;
+    border-radius:2px;
+    background:var(--border);
+    outline:none;
+    margin:4px 0;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:16px;height:16px;
+    border-radius:50%;
+    background:var(--accent);
+    box-shadow:0 0 0 3px rgba(111,216,255,.18),0 0 8px rgba(111,216,255,.5);
+    cursor:pointer;
+    border:2px solid #0d1013;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:16px;height:16px;border-radius:50%;
+    background:var(--accent);border:2px solid #0d1013;
+    box-shadow:0 0 0 3px rgba(111,216,255,.18);
+    cursor:pointer;
+  }
+  /* touch devices: bigger hit targets — sliders, buttons and thumbs all get harder to miss */
+  @media (pointer:coarse){
+    input[type=range]{height:6px;margin:10px 0;}
+    input[type=range]::-webkit-slider-thumb{width:24px;height:24px;box-shadow:0 0 0 4px rgba(111,216,255,.18),0 0 10px rgba(111,216,255,.5);}
+    input[type=range]::-moz-range-thumb{width:24px;height:24px;}
+    .chip-btn{padding:9px 13px;font-size:12.5px;}
+    .mode-tab{padding:10px 12px;}
+    .mode-tabs.wide .mode-tab{padding:11px 4px;font-size:11.5px;}
+    .run-btn,.reset-btn{padding:16px;}
+    .range-band{margin-top:-15px;}
+  }
+
+  .range-band{
+    position:relative;
+    height:3px;
+    margin-top:-9px;
+    margin-bottom:8px;
+    pointer-events:none;
+  }
+  .range-band i{
+    position:absolute;top:0;height:3px;border-radius:2px;
+    background:var(--ok);
+    opacity:.55;
+  }
+
+  .presets{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    margin-top:16px;
+  }
+  .chip-btn{
+    font-family:inherit;
+    font-size:11.5px;
+    color:var(--text-dim);
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    border-radius:999px;
+    padding:6px 11px;
+    cursor:pointer;
+    transition:border-color .15s,color .15s,background .15s;
+  }
+  .chip-btn:hover{border-color:var(--accent);color:var(--accent);}
+  .chip-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+
+  .run-btn{
+    width:100%;
+    margin-top:18px;
+    padding:13px;
+    border-radius:8px;
+    border:1px solid var(--safety);
+    background:linear-gradient(180deg,#3a3212,#241f0c);
+    color:var(--safety);
+    font-family:inherit;
+    font-weight:700;
+    font-size:13.5px;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    transition:filter .15s;
+  }
+  .run-btn:hover{filter:brightness(1.15);}
+  .run-btn:active{filter:brightness(.9);}
+  .run-btn.on{
+    border-color:var(--crit);
+    color:var(--crit);
+    background:linear-gradient(180deg,#3a1414,#240c0c);
+  }
+  .run-dot{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor;}
+
+  .reset-btn{
+    width:100%;
+    margin-top:18px;
+    padding:13px;
+    border-radius:8px;
+    border:1px solid var(--border);
+    background:var(--panel-2);
+    color:var(--text-dim);
+    font-family:inherit;
+    font-weight:700;
+    font-size:13.5px;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    cursor:pointer;
+  }
+  .reset-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+  .hint-box{
+    margin-top:18px;
+    padding:12px 13px;
+    border-radius:8px;
+    border:1px solid var(--border);
+    background:var(--panel-2);
+    font-size:12px;
+    color:var(--text-dim);
+    line-height:1.6;
+  }
+  .hint-box b{color:var(--accent);}
+
+  /* ---------- viewport / right column ---------- */
+  .right-col{display:flex;flex-direction:column;gap:20px;}
+
+  .viewport{padding:16px 16px 14px;}
+  .viewport-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:10px;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  .viewport-head h2{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--text-faint);}
+
+  .mode-tabs{
+    display:flex;
+    gap:2px;
+    background:#0c0e12;
+    border:1px solid var(--border);
+    border-radius:7px;
+    padding:2px;
+  }
+  .mode-tab{
+    font-family:inherit;
+    font-size:11.5px;
+    font-weight:600;
+    color:var(--text-dim);
+    background:transparent;
+    border:none;
+    border-radius:5px;
+    padding:6px 12px;
+    cursor:pointer;
+    transition:background .15s,color .15s;
+  }
+  .mode-tab.active{background:var(--accent-dim);color:var(--accent);}
+  .mode-tab:hover:not(.active){color:var(--text);}
+  .mode-tabs.wide{width:100%;}
+  .mode-tabs.wide .mode-tab{flex:1;min-width:0;text-align:center;padding:7px 3px;font-size:10.5px;line-height:1.3;}
+  .ref-photo{
+    margin:8px 0 18px;
+    border-radius:8px;
+    overflow:hidden;
+    border:1px solid var(--border);
+    background:var(--panel-2);
+  }
+  .ref-photo img{
+    display:block;
+    width:100%;
+    height:110px;
+    object-fit:cover;
+    filter:saturate(.92) contrast(1.03);
+  }
+  .ref-photo-cap{
+    font-size:10px;
+    color:var(--text-faint);
+    padding:5px 8px;
+    line-height:1.4;
+  }
+
+  .position-tip{
+    font-size:11.5px;
+    color:var(--text-dim);
+    margin:8px 0 18px;
+    line-height:1.6;
+    padding:9px 10px;
+    border-radius:6px;
+    background:var(--panel-2);
+    border:1px solid var(--border);
+  }
+
+  .pill-row{display:flex;gap:8px;align-items:center;}
+  .state-pill{
+    font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+    font-size:11.5px;
+    font-weight:700;
+    letter-spacing:.04em;
+    padding:5px 12px;
+    border-radius:999px;
+    text-transform:uppercase;
+    border:1px solid transparent;
+  }
+  .state-pill.ok{background:var(--ok-dim);color:var(--ok);border-color:rgba(74,222,128,.35);}
+  .state-pill.warn{background:var(--warn-dim);color:var(--warn);border-color:rgba(251,191,36,.35);}
+  .state-pill.crit{background:var(--crit-dim);color:var(--crit);border-color:rgba(248,113,113,.35);}
+  .state-pill.idle{background:var(--panel-2);color:var(--text-faint);border-color:var(--border);}
+
+  .canvas-frame{
+    position:relative;
+    border-radius:8px;
+    overflow:hidden;
+    border:1px solid var(--border);
+    background:#05060a;
+  }
+  canvas{display:block;width:100%;height:auto;}
+  #fx{position:absolute;top:0;left:0;touch-action:none;}
+  .canvas-frame.manual #fx{cursor:crosshair;}
+
+  /* narrow phones: the native 900:320 strip gets too short to see or touch-weave comfortably —
+     give the frame a taller box and let both canvases fill it (mild stretch, big usability win) */
+  @media (max-width:480px){
+    .canvas-frame{aspect-ratio:1.9/1;}
+    .canvas-frame canvas{height:100%;}
+  }
+
+  .weave-hint{
+    position:absolute;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    background:rgba(5,6,10,.6);
+    backdrop-filter:blur(1px);
+    pointer-events:none;
+    padding:24px;
+    opacity:0;
+    transition:opacity .2s;
+  }
+  .weave-hint.show{opacity:1;}
+  .weave-hint-inner{max-width:340px;}
+  .weave-hint-inner strong{
+    display:block;
+    color:var(--text);
+    font-size:14.5px;
+    margin-bottom:6px;
+  }
+  .weave-hint-inner span{
+    display:block;
+    color:var(--text-dim);
+    font-size:12px;
+    line-height:1.6;
+  }
+
+  .readouts{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:10px;
+    margin-top:14px;
+  }
+  @media (max-width:680px){.readouts{grid-template-columns:repeat(2,1fr);}}
+  .readout{
+    background:#0c0e12;
+    border:1px solid var(--border);
+    border-radius:7px;
+    padding:9px 11px;
+  }
+  .readout .rl{font-size:10px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.08em;}
+  .readout .rv{
+    font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+    font-size:18px;
+    font-weight:700;
+    color:var(--accent);
+    font-variant-numeric:tabular-nums;
+    margin-top:2px;
+  }
+  .readout .ru{font-size:10.5px;color:var(--text-dim);margin-left:2px;font-weight:500;}
+
+  /* ---------- diagnostics ---------- */
+  .diag{padding:18px 18px 20px;display:flex;flex-direction:column;gap:16px;}
+  .diag-cols{display:grid;grid-template-columns:1fr 200px;gap:20px;}
+  @media (max-width:640px){.diag-cols{grid-template-columns:1fr;}}
+
+  .defect-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;}
+  .defect-item{
+    display:flex;
+    gap:10px;
+    align-items:flex-start;
+    font-size:12.5px;
+    color:var(--text-dim);
+    padding:9px 10px;
+    border-radius:6px;
+    background:var(--panel-2);
+    border:1px solid var(--border);
+  }
+  .defect-item .sev{
+    flex:none;
+    width:8px;height:8px;
+    border-radius:50%;
+    margin-top:5px;
+    box-shadow:0 0 6px currentColor;
+  }
+  .defect-item.warn .sev{background:var(--warn);color:var(--warn);}
+  .defect-item.crit .sev{background:var(--crit);color:var(--crit);}
+  .defect-item b{color:var(--text);}
+  .defect-empty{
+    font-size:12.5px;
+    color:var(--ok);
+    padding:9px 10px;
+    border-radius:6px;
+    background:var(--ok-dim);
+    border:1px solid rgba(74,222,128,.3);
+  }
+
+  .xsec-wrap{display:flex;flex-direction:column;gap:8px;align-items:center;}
+  .xsec-wrap .cap{font-size:10.5px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.08em;text-align:center;}
+  #xsec{border:1px solid var(--border);border-radius:7px;background:#05060a;width:100%;height:auto;}
+
+  footer{
+    margin-top:28px;
+    padding-top:16px;
+    border-top:1px solid var(--border);
+    font-size:11.5px;
+    color:var(--text-faint);
+    line-height:1.6;
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    .run-dot{box-shadow:none;}
+  }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <p class="brand-eyebrow">FCAW-G · GMAW · SMAW — ARC WELDING SIMULATOR</p>
+      <h1><span>CO&#8322;</span> 플럭스 와이어 용접 시뮬레이터</h1>
+      <p class="subtitle">FCAW-G(CO&#8322; 플럭스와이어) · GMAW(CO&#8322; 솔리드와이어) · SMAW(피복아크용접) 조건을 조정하며 비드 형상과 결함 발생 경향을 학습하는 교육용 시뮬레이터입니다.</p>
+    </div>
+    <div class="plate-tag" id="plateTag">SPEC PLATE — SS400 · t12 · BUTT JOINT</div>
+  </header>
+
+  <div class="grid">
+    <!-- ================= CONTROLS ================= -->
+    <div class="panel controls">
+      <h2>용접 공정 (Process)</h2>
+      <div class="mode-tabs wide" id="processTabs">
+        <button class="mode-tab active" data-proc="FCAWG" type="button">FCAW-G</button>
+        <button class="mode-tab" data-proc="GMAW" type="button">GMAW</button>
+        <button class="mode-tab" data-proc="SMAW" type="button">SMAW</button>
+      </div>
+      <div class="position-tip" id="processTip"></div>
+      <div class="ref-photo" id="refPhoto">
+        <img id="refPhotoImg" alt="실물 참고 사진">
+        <div class="ref-photo-cap" id="refPhotoCap"></div>
+      </div>
+
+      <h2>이음 종류 (Joint Type)</h2>
+      <div class="mode-tabs wide" id="jointTypeTabs">
+        <button class="mode-tab active" data-joint="GROOVE" type="button">그루브 (맞대기)</button>
+        <button class="mode-tab" data-joint="FILLET" type="button">필렛 (T·모서리)</button>
+      </div>
+
+      <h2>용접 자세 (Position)</h2>
+      <div class="mode-tabs wide" id="positionTabs"></div>
+      <div class="position-tip" id="positionTip"></div>
+
+      <h2>모재 · 이음 설정</h2>
+      <div class="mode-tabs wide" id="materialTabs">
+        <button class="mode-tab active" data-mat="SS400" type="button">SS400</button>
+        <button class="mode-tab" data-mat="SM490A" type="button">SM490A</button>
+        <button class="mode-tab" data-mat="SM520C" type="button">SM520C</button>
+      </div>
+      <div class="position-tip" id="materialTip"></div>
+
+      <div class="field">
+        <div class="field-head">
+          <span class="field-label">루트간격 (Root Gap)</span>
+          <span class="field-value"><b id="v-rootgap">2.0</b> mm</span>
+        </div>
+        <input type="range" id="rootgap" min="0" max="4" step="0.5" value="2">
+      </div>
+
+      <h2 style="margin-top:20px;">용접 조건 설정</h2>
+
+      <div class="field">
+        <div class="field-head">
+          <span class="field-label">용접전류 (Current)</span>
+          <span class="field-value"><b id="v-current">200</b> A</span>
+        </div>
+        <input type="range" id="current" min="80" max="350" step="5" value="200">
+        <div class="field-head" id="wfsRow" style="margin-top:-2px;">
+          <span class="field-label" style="color:var(--text-faint);font-size:11px;">환산 송급속도</span>
+          <span class="field-value" style="color:var(--text-faint);font-size:11px;" id="v-wfs">6.7 m/min</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-head">
+          <span class="field-label">아크전압 (Voltage)</span>
+          <span class="field-value"><b id="v-voltage">27.0</b> V</span>
+        </div>
+        <input type="range" id="voltage" min="15" max="34" step="0.5" value="27">
+      </div>
+
+      <div class="field" id="travelField">
+        <div class="field-head">
+          <span class="field-label" id="travelLabel">용접속도 (Travel Speed)</span>
+          <span class="field-value"><b id="v-travel">35</b> cm/min</span>
+        </div>
+        <input type="range" id="travel" min="15" max="70" step="1" value="35">
+        <div class="field-note" id="travelNote"></div>
+      </div>
+
+      <div class="field">
+        <div class="field-head">
+          <span class="field-label" id="ctwdLabel">돌출길이 (CTWD)</span>
+          <span class="field-value"><b id="v-ctwd">20</b> mm</span>
+        </div>
+        <input type="range" id="ctwd" min="8" max="30" step="1" value="20">
+      </div>
+
+      <div class="field" id="electrodeField" style="display:none;">
+        <div class="field-head">
+          <span class="field-label">용접봉 지름 (Electrode Dia.)</span>
+        </div>
+        <div class="mode-tabs wide" id="electrodeDiaTabs">
+          <button class="mode-tab" data-dia="2.6" type="button">2.6</button>
+          <button class="mode-tab active" data-dia="3.2" type="button">3.2</button>
+          <button class="mode-tab" data-dia="4.0" type="button">4.0</button>
+          <button class="mode-tab" data-dia="5.0" type="button">5.0</button>
+        </div>
+        <div class="field-head" style="margin-top:10px;">
+          <span class="field-label">용접봉 종류 (Electrode Type)</span>
+        </div>
+        <div class="mode-tabs wide" id="electrodeTypeTabs">
+          <button class="mode-tab active" data-etype="E4301" type="button">E4301 일반계</button>
+          <button class="mode-tab" data-etype="E4316" type="button">E4316 저수소계</button>
+        </div>
+        <div class="field-note" id="electrodeNote" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="field" id="gasField">
+        <div class="field-head">
+          <span class="field-label">CO&#8322; 가스유량</span>
+          <span class="field-value"><b id="v-gas">22</b> L/min</span>
+        </div>
+        <input type="range" id="gas" min="8" max="30" step="1" value="22">
+      </div>
+
+      <div class="field">
+        <div class="field-head">
+          <span class="field-label">토치각도 (− 전진 / + 후진)</span>
+          <span class="field-value"><b id="v-angle">10</b>&deg;</span>
+        </div>
+        <input type="range" id="angle" min="-20" max="20" step="1" value="10">
+      </div>
+
+      <h2 style="margin-top:20px;">시나리오 프리셋</h2>
+      <div class="presets" id="presets"></div>
+
+      <button class="run-btn" id="runBtn"><span class="run-dot"></span><span id="runLabel">용접 실행</span></button>
+      <button class="reset-btn" id="resetWeaveBtn" style="display:none;">위빙 패스 초기화</button>
+      <div class="hint-box" id="manualHintBox" style="display:none;">
+        캔버스를 <b>클릭한 채로</b> 좌우로 흔들며 오른쪽으로 드래그하면 실제 손동작 속도와 위빙 궤적이 비드에 반영됩니다. 손을 떼면 일시정지, 다시 누르면 이어서 진행됩니다.
+      </div>
+    </div>
+
+    <!-- ================= RIGHT COLUMN ================= -->
+    <div class="right-col">
+      <div class="panel viewport">
+        <div class="viewport-head">
+          <h2>용접부 평면 뷰</h2>
+          <div class="mode-tabs" id="modeTabs">
+            <button class="mode-tab active" data-mode="auto" type="button">자동 패스</button>
+            <button class="mode-tab" data-mode="manual" type="button">마우스 위빙</button>
+          </div>
+          <div class="pill-row">
+            <span class="state-pill idle" id="weavePill" style="display:none;">위빙 —</span>
+            <span class="state-pill ok" id="statePill">양호</span>
+          </div>
+        </div>
+        <div class="canvas-frame" id="canvasFrame">
+          <canvas id="bg" width="900" height="320"></canvas>
+          <canvas id="fx" width="900" height="320"></canvas>
+          <div class="weave-hint" id="weaveHint">
+            <div class="weave-hint-inner">
+              <strong id="weaveHintTitle">여기를 클릭한 채로 좌우로 흔들며 오른쪽으로 드래그하세요</strong>
+              <span>실제 이동속도와 위빙 폭·리듬이 비드 형상과 결함 판정에 그대로 반영됩니다. 되돌아가거나 멈춰도 그대로 반영됩니다.</span>
+            </div>
+          </div>
+        </div>
+        <div class="readouts">
+          <div class="readout"><div class="rl">입열량</div><div class="rv" id="r-heat">0.00<span class="ru">kJ/mm</span></div></div>
+          <div class="readout"><div class="rl" id="rl-width">비드폭</div><div class="rv" id="r-width">0.0<span class="ru">mm</span></div></div>
+          <div class="readout"><div class="rl">비드높이</div><div class="rv" id="r-height">0.0<span class="ru">mm</span></div></div>
+          <div class="readout"><div class="rl" id="rl-pen">용입깊이</div><div class="rv" id="r-pen">0.0<span class="ru">mm</span></div></div>
+          <div class="readout"><div class="rl">위빙폭</div><div class="rv" id="r-amp">—<span class="ru">mm</span></div></div>
+        </div>
+      </div>
+
+      <div class="panel diag">
+        <h2>진단 결과</h2>
+        <div class="diag-cols">
+          <div>
+            <ul class="defect-list" id="defectList"></ul>
+          </div>
+          <div class="xsec-wrap">
+            <span class="cap">단면 예상 형상</span>
+            <canvas id="xsec" width="220" height="170"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    본 시뮬레이터는 FCAW-G(CO&#8322; 플럭스와이어) · GMAW(CO&#8322; 솔리드와이어) · SMAW(피복아크용접)의 정성적 경향을 근사한 교육용 모델입니다.
+    전류-전압-속도-돌출길이(또는 아크길이)-가스유량 등 공정별 조건 간 상호작용을 직관적으로 보여주기 위한 단순화된 계산식을 사용하며, 실제 WPS(용접절차사양서) 인증이나 정밀 공정 데이터를 대체하지 않습니다.
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const $ = id => document.getElementById(id);
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+
+  const sliders = {
+    current: $('current'), voltage: $('voltage'), travel: $('travel'),
+    ctwd: $('ctwd'), gas: $('gas'), angle: $('angle'), rootgap: $('rootgap')
+  };
+
+  const bandDefs = {
+    current: null,
+    voltage: null, // computed dynamically from current
+    travel: [25,55],
+    ctwd: [18,25],
+    gas: [18,26],
+    angle: [5,15],
+    rootgap: [1.5,2.5]
+  };
+
+  // inject optimal-range bands under each slider
+  Object.keys(sliders).forEach(key=>{
+    const band = document.createElement('div');
+    band.className = 'range-band';
+    const bar = document.createElement('i');
+    band.appendChild(bar);
+    sliders[key].insertAdjacentElement('afterend', band);
+    sliders[key]._band = bar;
+  });
+
+  function setBand(key, lo, hi, min, max){
+    const pct = v => ((v-min)/(max-min))*100;
+    const el = sliders[key]._band;
+    el.style.left = pct(lo)+'%';
+    el.style.width = (pct(hi)-pct(lo))+'%';
+  }
+
+  const PRESETS = [
+    {label:'적정 조건', v:{current:200,voltage:27,travel:35,ctwd:20,gas:22,angle:10}},
+    {label:'전압 과다 · 스패터', v:{current:200,voltage:34,travel:35,ctwd:20,gas:22,angle:10}},
+    {label:'전압 부족 · 볼록비드', v:{current:200,voltage:17,travel:35,ctwd:20,gas:22,angle:10}},
+    {label:'속도 과다 · 언더컷', v:{current:200,voltage:27,travel:65,ctwd:20,gas:22,angle:10}},
+    {label:'속도 과소 · 용락', v:{current:230,voltage:28,travel:18,ctwd:20,gas:22,angle:10}},
+    {label:'가스부족 · 기공', v:{current:200,voltage:27,travel:35,ctwd:20,gas:9,angle:10}},
+    {label:'돌출과다 · 용입부족', v:{current:200,voltage:27,travel:35,ctwd:30,gas:22,angle:10}},
+  ];
+
+  const presetsEl = $('presets');
+  PRESETS.forEach(p=>{
+    const b = document.createElement('button');
+    b.className = 'chip-btn';
+    b.type = 'button';
+    b.textContent = p.label;
+    b.addEventListener('click', ()=>{
+      Object.keys(p.v).forEach(k=> sliders[k].value = p.v[k]);
+      update();
+      restartPass();
+    });
+    presetsEl.appendChild(b);
+  });
+
+  // ---------------- welding position (groove 1G/2G/3G · fillet 1F/2F/3F) ----------------
+  const POSITIONS = {
+    '1G': {title:'1G · 아래보기(Flat)', short:'1G 아래보기', axis:'h', dir:1, gravity:0.0,
+           tip:'1G — 가장 기본적인 자세로 중력 영향이 거의 없어 조건 관리가 가장 쉽습니다.'},
+    '2G': {title:'2G · 수평보기(Horizontal)', short:'2G 수평보기', axis:'h', dir:1, gravity:0.55,
+           tip:'2G — 판이 수직으로 서 있어 중력이 옆으로 작용합니다. 상부 토우 언더컷·하부 토우 오버랩에 주의하세요.'},
+    '3G': {title:'3G · 수직보기(Vertical·상진)', short:'3G 수직보기', axis:'v', dir:-1, gravity:0.8,
+           tip:'3G(상진) — 용융지가 아래로 흘러내리기 쉬운 자세입니다. 위빙과 낮은 입열량 관리가 중요합니다.'},
+    '1F': {title:'1F · 아래보기(Flat Fillet)', short:'1F 아래보기', axis:'h', dir:1, gravity:0.0,
+           tip:'1F — T이음/모서리이음을 아래보기로 용접. 중력 영향이 거의 없어 다리길이 관리가 가장 쉽습니다.'},
+    '2F': {title:'2F · 수평보기(Horizontal Fillet)', short:'2F 수평보기', axis:'h', dir:1, gravity:0.55,
+           tip:'2F — 중력이 옆으로 작용해 위쪽 다리는 짧고 아래쪽 다리는 처지는 비대칭 필렛이 되기 쉽습니다.'},
+    '3F': {title:'3F · 수직보기(Vertical Fillet·상진)', short:'3F 수직보기', axis:'v', dir:-1, gravity:0.8,
+           tip:'3F(상진) — 용융지가 흘러내리기 쉬운 자세로, 위빙과 낮은 입열량 관리가 특히 중요합니다.'}
+  };
+  let position = '1G';
+
+  const JOINT_TYPES = {
+    GROOVE: {label:'그루브 (맞대기)', positions:['1G','2G','3G']},
+    FILLET: {label:'필렛 (T·모서리)', positions:['1F','2F','3F']}
+  };
+  let jointType = 'GROOVE';
+
+  // ---------------- base metal ----------------
+  const MATERIALS = {
+    'SS400':  {label:'SS400 (연강)',    tag:'SS400',  ceq:0.20, tone:[64,70,78],
+               tip:'SS400 — 일반 구조용 압연강재(연강). 탄소당량이 낮아 입열량 관리가 비교적 수월합니다.'},
+    'SM490A': {label:'SM490A (고장력강)', tag:'SM490A', ceq:0.40, tone:[55,60,69],
+               tip:'SM490A — 용접구조용 고장력강. 입열량이 너무 낮으면 열영향부(HAZ) 경화·저온균열 위험이 커집니다.'},
+    'SM520C': {label:'SM520C (고장력강)', tag:'SM520C', ceq:0.46, tone:[50,55,64],
+               tip:'SM520C — 고장력강. SM490A보다 탄소당량이 높아 입열량 하한 관리가 더 중요합니다.'}
+  };
+  let material = 'SS400';
+
+  // ---------------- welding process (FCAW-G / GMAW / SMAW) ----------------
+  const PROCESSES = {
+    'FCAWG': {label:'FCAW-G', full:'FCAW-G · CO2 플럭스와이어', hasGas:true, hasWire:true, slag:'thin',
+              tip:'FCAW-G — CO2 실드가스 + 플럭스코어드 와이어. 얇은 슬래그가 덮이며 대체로 자체 박리됩니다.'},
+    'GMAW':  {label:'GMAW', full:'GMAW · CO2 솔리드와이어', hasGas:true, hasWire:true, slag:'none',
+              tip:'GMAW(CO2 솔리드와이어) — 슬래그가 없어 표면이 매끈합니다. 다만 순수 CO2에서는 스프레이 이행이 되지 않아 FCAW-G보다 스패터가 많은 편입니다.'},
+    'SMAW':  {label:'SMAW', full:'SMAW · 피복아크용접', hasGas:false, hasWire:false, slag:'thick',
+              tip:'SMAW(피복아크용접) — 피복제가 가스와 슬래그를 만들어 자체 보호합니다. 용접 후 슬래그 제거가 필요하며, 아크길이는 작업자가 손으로 유지합니다.'}
+  };
+  let process = 'FCAWG';
+
+  const ELECTRODES = {
+    'E4301': {label:'E4301 (일반계)', hydrogenPenalty:1.35,
+              tip:'E4301 — 라임티타니아계. 작업성은 좋으나 저수소계보다 저온균열에 취약합니다.'},
+    'E4316': {label:'E4316 (저수소계)', hydrogenPenalty:1.0,
+              tip:'E4316 — 저수소계. 고장력강·후판 용접에서 저온균열 저항성이 우수합니다.'}
+  };
+  let electrodeType = 'E4301';
+  let electrodeDia = 3.2;
+
+  // ---------------- model ----------------
+  let model = {};
+
+  function computeModel(tsOverride){
+    const I = +sliders.current.value;
+    const V = +sliders.voltage.value;
+    const TS = tsOverride!=null ? tsOverride : +sliders.travel.value;      // cm/min
+    const CTWD = +sliders.ctwd.value;
+    const Gas = +sliders.gas.value;
+    const Angle = +sliders.angle.value;
+    const rootGap = +sliders.rootgap.value;
+    const posC = POSITIONS[position];
+    const gravity = posC.gravity;
+    const matC = MATERIALS[material];
+    const proc = PROCESSES[process];
+    const isSMAW = process==='SMAW';
+
+    const TSmm = TS*10;
+    const WFS = (I-40)/24;
+    const optimalV = 15 + I*0.045;
+    const dV = V - optimalV;
+    const heatInput = (V*I*60)/(TSmm*1000);
+
+    // CTWD (stick-out) for wire processes, arc length for SMAW — same slider, different physical meaning
+    const ctwdPenalty = isSMAW
+      ? (CTWD>4.2 ? (CTWD-4.2)*0.09 : (CTWD<2.0 ? (2.0-CTWD)*0.05 : 0))
+      : (CTWD>25 ? (CTWD-25)*0.03 : (CTWD<15 ? (15-CTWD)*0.012 : 0));
+    const effI = I*(1-clamp(ctwdPenalty,0,0.5));
+
+    let penetration = 0.5 + effI*0.012 - (TS-35)*0.02 + (rootGap-2)*0.4;
+    let width = 4 + (V-20)*0.4 + (I-150)*0.008 - (TS-35)*0.06 + dV*0.15;
+    let height = 1.2 + (TS-35)*0.03 - (V-20)*0.04 + heatInput*0.3 - dV*0.05;
+
+    penetration = clamp(penetration, 0.5, 9);
+    width = clamp(width, 2.5, 18);
+    height = clamp(height, 0.4, 6);
+
+    // gravity narrows the tolerance window — harder to hold a good bead out-of-position
+    const tighten = 1/(1+gravity*0.35);
+    const dVWarnTh = 4*tighten, dVCritTh = 7*tighten;
+    // a wide root gap makes burn-through easier — tighten the heat-input ceiling as it opens up
+    const gapFactor = 1 + clamp((rootGap-2)/2, 0, 1)*0.35;
+    const hiWarnTh = (2.0/(1+gravity*0.4))/gapFactor, hiCritTh = (2.8/(1+gravity*0.5))/gapFactor;
+    // higher carbon-equivalent steel needs a higher heat-input floor to avoid HAZ hardening/cold cracking;
+    // a non-low-hydrogen SMAW rod raises that floor further (hydrogen-assisted cold cracking risk)
+    const electrodePenalty = isSMAW ? ELECTRODES[electrodeType].hydrogenPenalty : 1;
+    const hiFloor = (0.4 + matC.ceq*0.5) * electrodePenalty;
+
+    const defects = [];
+    if (dV > dVCritTh) defects.push({sev:'crit', text:'과전압 → <b>언더컷</b> 발생 위험'});
+    else if (dV > dVWarnTh) defects.push({sev:'warn', text:'전압 과다 → 스패터 증가 · 비드 평탄화'});
+    if (dV < -dVCritTh) defects.push({sev:'crit', text:'저전압 → <b>융합불량(콜드랩)</b> 위험'});
+    else if (dV < -dVWarnTh) defects.push({sev:'warn', text:'전압 부족 → 비드 볼록 · 아크 불안정(스터빙)'});
+
+    if (isSMAW){
+      if (CTWD > 5.2) defects.push({sev:'crit', text:'아크길이 과다 → <b>스패터 증가·기공</b> 위험 (실드 효과 상실)'});
+      else if (CTWD > 4.2) defects.push({sev:'warn', text:'아크길이 다소 과다 → 스패터·기공 우려'});
+      if (CTWD < 1.8) defects.push({sev:'warn', text:'아크길이 과소 → 용접봉 고착(스터킹) · 슬래그 혼입 위험'});
+
+      const recLo = electrodeDia*32, recHi = electrodeDia*48;
+      if (I < recLo*0.75) defects.push({sev:'crit', text:'전류가 봉 지름 대비 너무 낮음 → 아크 시작 불량 · 슬래그 혼입 위험'});
+      else if (I < recLo) defects.push({sev:'warn', text:'전류가 봉 지름('+electrodeDia.toFixed(1)+'mm) 대비 다소 낮습니다'});
+      if (I > recHi*1.25) defects.push({sev:'crit', text:'전류가 봉 지름 대비 너무 높음 → 용접봉 과열 · 아크 블로우 위험'});
+      else if (I > recHi) defects.push({sev:'warn', text:'전류가 봉 지름('+electrodeDia.toFixed(1)+'mm) 대비 다소 높습니다'});
+
+      if (electrodeType==='E4301' && matC.ceq>0.35) defects.push({sev:'warn', text:'고장력강 + 일반계(E4301) 봉 → 저수소계(E4316) 권장 (저온균열 위험)'});
+    } else {
+      if (CTWD > 28) defects.push({sev:'crit', text:'돌출길이 과다 → <b>용입 부족</b> · 아크 불안정'});
+      else if (CTWD > 25) defects.push({sev:'warn', text:'돌출길이 다소 과다 → 용입 저하 경향'});
+      if (CTWD < 14) defects.push({sev:'warn', text:'돌출길이 과소 → 콘택트팁 과열 · 스패터 부착'+(process==='FCAWG' ? ' · 슬래그 혼입 위험' : '')});
+    }
+
+    if (proc.hasGas){
+      if (Gas < 11) defects.push({sev:'crit', text:'가스유량 부족 → <b>기공(Porosity)</b> 발생 위험'});
+      else if (Gas < 15) defects.push({sev:'warn', text:'가스유량 다소 부족 → 기공 발생 우려'});
+      if (Gas > 26) defects.push({sev:'warn', text:'가스유량 과다 → 난류로 인한 기공 우려'});
+    }
+
+    if (heatInput > hiCritTh) defects.push({sev:'crit', text:'입열량 과다 → <b>용락(Burn-through)</b> · 험핑비드 위험'});
+    else if (heatInput > hiWarnTh) defects.push({sev:'warn', text:'입열량 다소 과다 → 험핑비드 경향'});
+    if (heatInput < hiFloor*0.65) defects.push({sev:'crit', text:matC.label+' — 입열량이 매우 낮음 → 용입 불량 + <b>HAZ 경화·저온균열</b> 위험'});
+    else if (heatInput < hiFloor) defects.push({sev:'warn', text: heatInput<0.4 ? '입열량 부족 → 용입 불량 경향' : matC.label+' 기준 입열량이 다소 낮습니다 → HAZ 경화 우려'});
+
+    if (TS > 60) defects.push({sev:'warn', text:'용접속도 과다 → 언더컷 · 비드폭 감소'});
+    if (TS < 20) defects.push({sev:'warn', text:'용접속도 과소 → 열집중 · 험핑비드 위험'});
+
+    if (Angle < -15) defects.push({sev:'warn', text:'과도한 전진각 → 용입 감소 · 스패터 증가'});
+    if (Angle > 18) defects.push({sev:'warn', text:'과도한 후진각 → 비드 폭 감소 · 볼록화'});
+
+    if (jointType==='FILLET'){
+      if (rootGap < 1.0) defects.push({sev: rootGap<0.5?'crit':'warn', text:'루트간격 과소 → 루트 융합부족 위험'});
+      if (rootGap > 3.2) defects.push({sev: rootGap>3.6?'crit':'warn', text:'루트간격 과다 → <b>목두께 부족</b> 위험 (다리길이를 늘려야 함)'});
+    } else {
+      if (rootGap < 1.0) defects.push({sev: rootGap<0.5?'crit':'warn', text:'루트간격 과소 → <b>루트 용입불량</b>(Lack of Root Penetration) 위험'});
+      if (rootGap > 3.2) defects.push({sev: rootGap>3.6?'crit':'warn', text:'루트간격 과다 → 용락 · 이면비드 과다 위험 증가'});
+    }
+
+    const sagRisk = clamp(gravity*clamp((heatInput-1.0)/1.8,0,1), 0, 1);
+    if (gravity>0){
+      if (sagRisk>0.6) defects.push({sev:'crit', text:posC.title+' 자세 + 과다 입열량 → <b>처짐(Sagging)·용락</b> 위험이 매우 높습니다'});
+      else if (sagRisk>0.3) defects.push({sev:'warn', text:posC.title+' 자세 특성상 처짐 경향이 나타날 수 있습니다 — 입열량을 낮추세요'});
+    }
+    if ((position==='2G'||position==='2F') && dV>2) defects.push({sev:'warn', text:posC.title+' 자세 + 전압 과다 → 상부 토우/다리 언더컷 위험 증가'});
+    if ((position==='3G'||position==='3F') && TS<26) defects.push({sev:'warn', text:posC.title+' 자세에서 저속 이동 → 용융지 흘러내림 위험'});
+
+    const ctwdSpatterTerm = isSMAW ? Math.max(0,2.0-CTWD)*1.4 : Math.max(0,14-CTWD)*0.35;
+    let spatter = clamp(Math.abs(dV)*0.55 + ctwdSpatterTerm + Math.max(0,TS-55)*0.05, 0, 10);
+    if (process==='GMAW'){
+      spatter = clamp(spatter*1.35, 0, 10);
+      if (I>220) defects.push({sev:'warn', text:'솔리드와이어 CO2 고전류 구간 → 글로뷸러(입상) 이행으로 스패터 급증'});
+    }
+    const humping = heatInput>2.2 && TS<24;
+    const porosity = proc.hasGas ? (Gas<15 || Gas>27) : (CTWD>4.8 || CTWD<1.6);
+    const undercut = dV>6 || TS>58;
+
+    let sev = 'ok';
+    if (defects.some(d=>d.sev==='crit')) sev='crit';
+    else if (defects.length) sev='warn';
+
+    return {I,V,TS,CTWD,Gas,Angle,WFS,rootGap,heatInput,penetration,width,height,defects,spatter,humping,porosity,undercut,gravity,sagRisk,sev,dV};
+  }
+
+  // ---------------- panel rendering (shared by auto + manual) ----------------
+  function renderPanel(m, extraDefects, ampMm){
+    extraDefects = extraDefects || [];
+    $('r-heat').innerHTML = m.heatInput.toFixed(2)+'<span class="ru">kJ/mm</span>';
+    $('r-width').innerHTML = m.width.toFixed(1)+'<span class="ru">mm</span>';
+    $('r-height').innerHTML = m.height.toFixed(1)+'<span class="ru">mm</span>';
+    $('r-pen').innerHTML = m.penetration.toFixed(1)+'<span class="ru">mm</span>';
+    $('r-amp').innerHTML = (ampMm!=null ? ampMm.toFixed(1) : '—')+'<span class="ru">mm</span>';
+
+    const allDefects = m.defects.concat(extraDefects);
+    const sev = allDefects.some(d=>d.sev==='crit') ? 'crit' : (allDefects.length ? 'warn' : 'ok');
+
+    const pill = $('statePill');
+    pill.className = 'state-pill '+sev;
+    pill.textContent = sev==='ok' ? '양호' : sev==='warn' ? '주의' : '불량';
+
+    const list = $('defectList');
+    list.innerHTML = '';
+    if (!allDefects.length){
+      const li = document.createElement('li');
+      li.className = 'defect-empty';
+      li.textContent = '현재 조건에서 예상되는 주요 결함이 없습니다.';
+      list.appendChild(li);
+    } else {
+      allDefects.forEach(d=>{
+        const li = document.createElement('li');
+        li.className = 'defect-item '+d.sev;
+        li.innerHTML = '<span class="sev"></span><span>'+d.text+'</span>';
+        list.appendChild(li);
+      });
+    }
+    drawXSec();
+  }
+
+  // ---------------- UI update (slider-driven / auto mode) ----------------
+  function update(){
+    $('v-current').textContent = sliders.current.value;
+    $('v-voltage').textContent = (+sliders.voltage.value).toFixed(1);
+    $('v-travel').textContent = sliders.travel.value;
+    $('v-ctwd').textContent = sliders.ctwd.value;
+    $('v-gas').textContent = sliders.gas.value;
+    $('v-angle').textContent = sliders.angle.value;
+    $('v-rootgap').textContent = (+sliders.rootgap.value).toFixed(1);
+
+    model = computeModel();
+    $('v-wfs').textContent = model.WFS.toFixed(1)+' m/min';
+
+    setBand('current', 0,0,80,350);
+    const optV = 15+model.I*0.045;
+    setBand('voltage', optV-3, optV+3, 15,34);
+    setBand('travel', 25,55,15,70);
+    setBand('ctwd', 18,25,8,30);
+    setBand('gas', 18,26,8,30);
+    setBand('angle', 5,15,-20,20);
+    setBand('rootgap', 1.5,2.5,0,4);
+
+    $('plateTag').textContent = PROCESSES[process].full+' — '+MATERIALS[material].tag+' · t12 · Root Gap '+(+sliders.rootgap.value).toFixed(1)+'mm';
+
+    if (mode==='auto') renderPanel(model, [], null);
+  }
+
+  Object.values(sliders).forEach(s=> s.addEventListener('input', update));
+  sliders.rootgap.addEventListener('input', ()=>{ rebuildTexture(); render(); });
+
+  // ---------------- mode switching (auto pass vs manual weaving) ----------------
+  let mode = 'auto';
+  const modeTabs = $('modeTabs');
+  const canvasFrame = $('canvasFrame');
+  const weaveHint = $('weaveHint');
+  const weavePill = $('weavePill');
+
+  modeTabs.addEventListener('click', e=>{
+    const btn = e.target.closest('.mode-tab');
+    if (!btn) return;
+    setMode(btn.dataset.mode);
+  });
+
+  function setMode(m){
+    if (mode===m) return;
+    mode = m;
+    modeTabs.querySelectorAll('.mode-tab').forEach(b=> b.classList.toggle('active', b.dataset.mode===m));
+
+    running = false;
+    weaveActive = false;
+    runBtn.classList.remove('on');
+    $('runLabel').textContent = '용접 실행';
+
+    const isManual = mode==='manual';
+    canvasFrame.classList.toggle('manual', isManual);
+    $('runBtn').style.display = isManual ? 'none' : '';
+    $('resetWeaveBtn').style.display = isManual ? '' : 'none';
+    $('manualHintBox').style.display = isManual ? '' : 'none';
+    weavePill.style.display = isManual ? '' : 'none';
+    $('travelField').classList.toggle('disabled', isManual);
+    sliders.travel.disabled = isManual;
+    $('travelLabel').textContent = isManual ? '용접속도 (마우스로 측정)' : '용접속도 (Travel Speed)';
+    $('travelNote').textContent = '';
+
+    restartPass();
+    if (isManual){
+      weaveHint.classList.add('show');
+      weavePill.className = 'state-pill idle';
+      weavePill.textContent = '위빙 —';
+    } else {
+      weaveHint.classList.remove('show');
+      update();
+    }
+  }
+
+  $('resetWeaveBtn').addEventListener('click', ()=>{
+    restartPass();
+    weaveHint.classList.add('show');
+    weavePill.className = 'state-pill idle';
+    weavePill.textContent = '위빙 —';
+    $('travelNote').textContent = '';
+    $('r-amp').innerHTML = '—<span class="ru">mm</span>';
+  });
+
+  // ---------------- joint type switching (groove vs fillet) ----------------
+  const jointTypeTabs = $('jointTypeTabs');
+  jointTypeTabs.addEventListener('click', e=>{
+    const btn = e.target.closest('.mode-tab');
+    if (!btn) return;
+    setJointType(btn.dataset.joint);
+  });
+
+  function applyJointLabels(){
+    const isFillet = jointType==='FILLET';
+    $('rl-width').textContent = isFillet ? '다리길이' : '비드폭';
+    $('rl-pen').textContent = isFillet ? '목두께' : '용입깊이';
+  }
+
+  function renderPositionTabs(){
+    const keys = JOINT_TYPES[jointType].positions;
+    positionTabs.innerHTML = keys.map((k,i)=>
+      `<button class="mode-tab${k===position?' active':''}" data-pos="${k}" type="button">${POSITIONS[k].short}</button>`
+    ).join('');
+  }
+
+  function setJointType(jt){
+    if (jointType===jt) return;
+    jointType = jt;
+    jointTypeTabs.querySelectorAll('.mode-tab').forEach(b=> b.classList.toggle('active', b.dataset.joint===jt));
+    position = JOINT_TYPES[jt].positions[0];
+    renderPositionTabs();
+    $('positionTip').textContent = POSITIONS[position].tip;
+    applyJointLabels();
+    rebuildTexture();
+    updateHintText();
+    restartPass();
+    if (mode==='manual'){
+      weaveHint.classList.add('show');
+      weavePill.className = 'state-pill idle';
+      weavePill.textContent = '위빙 —';
+    } else {
+      update();
+      render();
+    }
+  }
+
+  // ---------------- position switching (1G/2G/3G · 1F/2F/3F) ----------------
+  const positionTabs = $('positionTabs');
+  positionTabs.addEventListener('click', e=>{
+    const btn = e.target.closest('.mode-tab');
+    if (!btn) return;
+    setPosition(btn.dataset.pos);
+  });
+
+  function updateHintText(){
+    const posC = POSITIONS[position];
+    const dirText = posC.axis==='v' ? (posC.dir===-1 ? '위쪽' : '아래쪽') : '오른쪽';
+    $('weaveHintTitle').textContent = '여기를 클릭한 채로 좌우로 흔들며 '+dirText+'으로 드래그하세요';
+  }
+
+  function setPosition(p){
+    if (position===p) return;
+    position = p;
+    positionTabs.querySelectorAll('.mode-tab').forEach(b=> b.classList.toggle('active', b.dataset.pos===p));
+    $('positionTip').textContent = POSITIONS[p].tip;
+    rebuildTexture();
+    updateHintText();
+    restartPass();
+    if (mode==='manual'){
+      weaveHint.classList.add('show');
+      weavePill.className = 'state-pill idle';
+      weavePill.textContent = '위빙 —';
+    } else {
+      update();
+      render();
+    }
+  }
+
+  // ---------------- process switching (FCAW-G / GMAW / SMAW) ----------------
+  const processTabs = $('processTabs');
+  processTabs.addEventListener('click', e=>{
+    const btn = e.target.closest('.mode-tab');
+    if (!btn) return;
+    setProcess(btn.dataset.proc);
+  });
+
+  function applyProcessUI(){
+    const proc = PROCESSES[process];
+    const isSMAW = process==='SMAW';
+
+    $('gasField').style.display = proc.hasGas ? '' : 'none';
+    $('wfsRow').style.display = isSMAW ? 'none' : '';
+    $('electrodeField').style.display = isSMAW ? '' : 'none';
+    $('ctwdLabel').textContent = isSMAW ? '아크길이 (Arc Length)' : '돌출길이 (CTWD)';
+
+    if (isSMAW){
+      sliders.ctwd.min = '1'; sliders.ctwd.max = '6'; sliders.ctwd.step = '0.2';
+      if (+sliders.ctwd.value>6 || +sliders.ctwd.value<1) sliders.ctwd.value = '3';
+      setBand('ctwd', 2.4,3.6,1,6);
+    } else {
+      sliders.ctwd.min = '8'; sliders.ctwd.max = '30'; sliders.ctwd.step = '1';
+      if (+sliders.ctwd.value>30 || +sliders.ctwd.value<8) sliders.ctwd.value = '20';
+      setBand('ctwd', 18,25,8,30);
+    }
+    $('v-ctwd').textContent = isSMAW ? (+sliders.ctwd.value).toFixed(1) : sliders.ctwd.value;
+  }
+
+  function setProcess(p){
+    if (process===p) return;
+    process = p;
+    processTabs.querySelectorAll('.mode-tab').forEach(b=> b.classList.toggle('active', b.dataset.proc===p));
+    $('processTip').textContent = PROCESSES[p].tip;
+    applyProcessUI();
+    restartPass();
+    update();
+  }
+
+  $('electrodeDiaTabs').addEventListener('click', e=>{
+    const btn = e.target.closest('.mode-tab');
+    if (!btn) return;
+    electrodeDia = +btn.dataset.dia;
+    $('electrodeDiaTabs').querySelectorAll('.mode-tab').forEach(b=> b.classList.toggle('active', +b.dataset.dia===electrodeDia));
+    update();
+  });
+  $('electrodeTypeTabs').addEventListener('click', e=>{
+    const btn = e.target.closest('.mode-tab');
+    if (!btn) return;
+    electrodeType = btn.dataset.etype;
+    $('electrodeTypeTabs').querySelectorAll('.mode-tab').forEach(b=> b.classList.toggle('active', b.dataset.etype===electrodeType));
+    $('electrodeNote').textContent = ELECTRODES[electrodeType].tip;
+    update();
+  });
+
+  // ---------------- base metal switching ----------------
+  const materialTabs = $('materialTabs');
+  materialTabs.addEventListener('click', e=>{
+    const btn = e.target.closest('.mode-tab');
+    if (!btn) return;
+    material = btn.dataset.mat;
+    materialTabs.querySelectorAll('.mode-tab').forEach(b=> b.classList.toggle('active', b.dataset.mat===material));
+    $('materialTip').textContent = MATERIALS[material].tip;
+    rebuildTexture();
+    update();
+    render();
+  });
+
+  // ---------------- cross-section canvas ----------------
+  const xsec = $('xsec');
+  const xctx = xsec.getContext('2d');
+
+  function drawFilletXSec(){
+    const w = xsec.width, h = xsec.height;
+    xctx.clearRect(0,0,w,h);
+    const cx = w/2;
+    const baseTop = 128, baseBottom = 152;
+    const vw = 16;
+    const tone = MATERIALS[material].tone;
+    const toneStr = `rgb(${tone[0]},${tone[1]},${tone[2]})`;
+    const toneDk = tone.map(v=>Math.max(0,v-24));
+    const toneDkStr = `rgb(${toneDk[0]},${toneDk[1]},${toneDk[2]})`;
+    const rootGapPx = clamp(model.rootGap*3, 0, 12);
+    const vBottom = baseTop - rootGapPx;
+
+    xctx.fillStyle = toneStr;
+    xctx.strokeStyle = toneDkStr;
+    xctx.lineWidth = 1.5;
+    xctx.beginPath(); xctx.rect(15, baseTop, w-30, baseBottom-baseTop); xctx.fill(); xctx.stroke();
+    xctx.beginPath(); xctx.rect(cx-vw/2, 22, vw, vBottom-22); xctx.fill(); xctx.stroke();
+
+    // fillet weld filling the inside corner — leg length from the bead-width model, same as a groove bead
+    const scale = 5.6;
+    const leg = clamp(model.width*scale*0.7, 14, 68);
+    const cn = {x:cx+vw/2, y:baseTop};
+
+    const grad = xctx.createLinearGradient(cn.x, cn.y-leg, cn.x+leg, cn.y);
+    grad.addColorStop(0, model.sev==='crit' ? '#f87171' : '#ffcf7a');
+    grad.addColorStop(1, '#ff7a30');
+    xctx.fillStyle = grad;
+    xctx.beginPath();
+    xctx.moveTo(cn.x, cn.y);
+    xctx.lineTo(cn.x, cn.y-leg);
+    if (model.undercut){
+      xctx.quadraticCurveTo(cn.x+leg*0.3, cn.y-leg*0.62, cn.x+leg*0.55, cn.y-leg*0.36);
+      xctx.quadraticCurveTo(cn.x+leg*0.68, cn.y-leg*0.14, cn.x+leg, cn.y);
+    } else if (model.height>2.6){
+      xctx.quadraticCurveTo(cn.x+leg*0.72, cn.y-leg*0.72, cn.x+leg, cn.y);
+    } else {
+      xctx.lineTo(cn.x+leg, cn.y);
+    }
+    xctx.closePath();
+    xctx.fill();
+    xctx.strokeStyle = 'rgba(30,12,4,.45)';
+    xctx.lineWidth = 0.75;
+    xctx.stroke();
+
+    xctx.setLineDash([3,3]);
+    xctx.strokeStyle = 'rgba(111,216,255,.5)';
+    xctx.beginPath();
+    xctx.moveTo(cn.x, cn.y-leg); xctx.lineTo(cn.x-12, cn.y-leg);
+    xctx.moveTo(cn.x+leg, cn.y); xctx.lineTo(cn.x+leg, cn.y+12);
+    xctx.stroke();
+    xctx.setLineDash([]);
+    xctx.fillStyle = 'rgba(111,216,255,.6)';
+    xctx.font = '9px ui-monospace, monospace';
+    xctx.fillText('다리길이 '+model.width.toFixed(1)+'mm', 12, h-8);
+  }
+
+  function drawXSec(){
+    if (jointType==='FILLET'){ drawFilletXSec(); return; }
+    const w = xsec.width, h = xsec.height;
+    xctx.clearRect(0,0,w,h);
+    const plateY = 110;
+    const cx = w/2;
+    const scale = 6.2;
+
+    // plate — beveled single-V groove prep in the selected base metal's own color, root gap at the bottom
+    const plateBottom = plateY+40;
+    const tone = MATERIALS[material].tone;
+    const toneStr = `rgb(${tone[0]},${tone[1]},${tone[2]})`;
+    const toneDk = tone.map(v=>Math.max(0,v-24));
+    const toneDkStr = `rgb(${toneDk[0]},${toneDk[1]},${toneDk[2]})`;
+    const gapTop = clamp(30+(model.rootGap-2)*3, 18, 48);
+    const gapBottom = clamp(model.rootGap*scale*0.55, 3, 22);
+
+    xctx.fillStyle = toneStr;
+    xctx.strokeStyle = toneDkStr;
+    xctx.lineWidth = 1.5;
+    [-1,1].forEach(side=>{
+      xctx.beginPath();
+      xctx.moveTo(side<0?10:w-10, plateY);
+      xctx.lineTo(cx+side*gapTop/2, plateY);
+      xctx.lineTo(cx+side*gapBottom/2, plateBottom);
+      xctx.lineTo(side<0?10:w-10, plateBottom);
+      xctx.closePath();
+      xctx.fill();
+      xctx.stroke();
+    });
+    const bw = model.width*scale;
+    const bh = model.height*scale;
+    const pen = model.penetration*scale*0.5;
+
+    // penetration (fused zone into plate)
+    xctx.fillStyle = 'rgba(255,157,61,.35)';
+    xctx.beginPath();
+    xctx.ellipse(cx, plateY+6, bw*0.42, pen, 0, 0, Math.PI*2);
+    xctx.fill();
+
+    // bead cap (sag risk skews the crown sideways, echoing gravity droop in the main view)
+    const skew = (model.sagRisk||0) * bw * 0.18;
+    const grad = xctx.createLinearGradient(0, plateY-bh, 0, plateY+4);
+    grad.addColorStop(0, model.sev==='crit' ? '#f87171' : '#ffcf7a');
+    grad.addColorStop(1, '#ff7a30');
+    xctx.fillStyle = grad;
+    xctx.beginPath();
+    if (model.undercut){
+      xctx.moveTo(cx-bw/2, plateY);
+      xctx.quadraticCurveTo(cx-bw/2+6, plateY-4, cx-bw/3+skew, plateY-bh*0.5);
+      xctx.quadraticCurveTo(cx+skew, plateY-bh*1.15, cx+bw/3+skew, plateY-bh*0.5);
+      xctx.quadraticCurveTo(cx+bw/2-6, plateY-4, cx+bw/2, plateY);
+    } else {
+      xctx.moveTo(cx-bw/2, plateY);
+      xctx.quadraticCurveTo(cx+skew, plateY-bh*1.25, cx+bw/2, plateY);
+    }
+    xctx.closePath();
+    xctx.fill();
+
+    // undercut notches
+    if (model.undercut){
+      xctx.strokeStyle = '#1a0a06';
+      xctx.lineWidth = 2;
+      xctx.beginPath();
+      xctx.moveTo(cx-bw/2-4, plateY+1);
+      xctx.lineTo(cx-bw/2+3, plateY-3);
+      xctx.moveTo(cx+bw/2+4, plateY+1);
+      xctx.lineTo(cx+bw/2-3, plateY-3);
+      xctx.stroke();
+    }
+
+    // ideal reference dashed line
+    xctx.setLineDash([3,3]);
+    xctx.strokeStyle = 'rgba(111,216,255,.5)';
+    xctx.beginPath();
+    xctx.moveTo(10, plateY-14);
+    xctx.lineTo(w-10, plateY-14);
+    xctx.stroke();
+    xctx.setLineDash([]);
+    xctx.fillStyle = 'rgba(111,216,255,.6)';
+    xctx.font = '9px ui-monospace, monospace';
+    xctx.fillText('권장 높이 기준', 12, plateY-18);
+  }
+
+  // ---------------- weld animation ----------------
+  const bg = $('bg'), fx = $('fx');
+  const bctx = bg.getContext('2d');
+  const fctx = fx.getContext('2d');
+  const W = bg.width, H = bg.height;
+
+  function getLineCoord(){
+    return POSITIONS[position].axis==='v' ? W*0.5 : H*0.5;
+  }
+
+  // cached plate texture — orientation follows the joint axis, color/mottling follows the base metal
+  const texture = document.createElement('canvas');
+  texture.width = W; texture.height = H;
+  function rebuildTexture(){
+    const t = texture.getContext('2d');
+    t.clearRect(0,0,W,H);
+    const tone = MATERIALS[material].tone;
+    const dk = tone.map(c=>Math.max(0,c-30));
+    const lt = tone.map(c=>Math.min(255,c+26));
+    const g = t.createLinearGradient(0,0,0,H);
+    g.addColorStop(0, `rgb(${lt[0]},${lt[1]},${lt[2]})`);
+    g.addColorStop(0.5, `rgb(${tone[0]},${tone[1]},${tone[2]})`);
+    g.addColorStop(1, `rgb(${dk[0]},${dk[1]},${dk[2]})`);
+    t.fillStyle = g;
+    t.fillRect(0,0,W,H);
+
+    // mill-scale mottling — irregular rolled-steel patches instead of a flat gradient
+    for(let i=0;i<140;i++){
+      const mx = Math.random()*W, my = Math.random()*H;
+      const r = 6+Math.random()*20;
+      const shade = (Math.random()-0.5)*16;
+      const c = tone.map(v=>clamp(v+shade,0,255));
+      t.fillStyle = `rgba(${c[0]|0},${c[1]|0},${c[2]|0},${0.05+Math.random()*0.06})`;
+      t.beginPath();
+      t.ellipse(mx,my,r,r*0.55,Math.random()*Math.PI,0,Math.PI*2);
+      t.fill();
+    }
+    // faint oxidation freckles
+    for(let i=0;i<45;i++){
+      t.fillStyle = `rgba(96,62,40,${0.04+Math.random()*0.05})`;
+      t.beginPath();
+      t.arc(Math.random()*W, Math.random()*H, 1+Math.random()*2, 0, Math.PI*2);
+      t.fill();
+    }
+
+    // brushed rolling striations
+    t.strokeStyle = 'rgba(255,255,255,.035)';
+    t.lineWidth = 1;
+    for(let y=8; y<H; y+=6){
+      t.beginPath(); t.moveTo(0,y); t.lineTo(W,y); t.stroke();
+    }
+
+    const lc = getLineCoord();
+    const axisV = POSITIONS[position].axis==='v';
+
+    if (jointType==='FILLET'){
+      // fillet corner: the weld toe line plus the upstanding member's near edge, offset to one side
+      const off = 17;
+      t.fillStyle = 'rgba(0,0,0,.09)';
+      if (axisV) t.fillRect(lc-off, 0, off, H); else t.fillRect(0, lc-off, W, off);
+      t.strokeStyle = 'rgba(0,0,0,.28)';
+      t.lineWidth = 1.4;
+      t.beginPath();
+      if (axisV){ t.moveTo(lc-off,20); t.lineTo(lc-off,H-20); }
+      else { t.moveTo(30,lc-off); t.lineTo(W-30,lc-off); }
+      t.stroke();
+      t.strokeStyle = 'rgba(0,0,0,.55)';
+      t.lineWidth = 2;
+      t.beginPath();
+      if (axisV){ t.moveTo(lc,20); t.lineTo(lc,H-20); }
+      else { t.moveTo(30,lc); t.lineTo(W-30,lc); }
+      t.stroke();
+    } else {
+      // butt groove — root gap flanked by two faint bevel-edge lines (V-prep, seen in plan view)
+      const gapPx = clamp((+sliders.rootgap.value)*3.4, 2, 16);
+      t.strokeStyle = 'rgba(0,0,0,.55)';
+      t.lineWidth = gapPx;
+      t.beginPath();
+      if (axisV){ t.moveTo(lc,20); t.lineTo(lc,H-20); }
+      else { t.moveTo(30,lc); t.lineTo(W-30,lc); }
+      t.stroke();
+      t.strokeStyle = 'rgba(0,0,0,.3)';
+      t.lineWidth = 1;
+      t.beginPath();
+      if (axisV){
+        t.moveTo(lc-gapPx/2-3,20); t.lineTo(lc-gapPx/2-3,H-20);
+        t.moveTo(lc+gapPx/2+3,20); t.lineTo(lc+gapPx/2+3,H-20);
+      } else {
+        t.moveTo(30,lc-gapPx/2-3); t.lineTo(W-30,lc-gapPx/2-3);
+        t.moveTo(30,lc+gapPx/2+3); t.lineTo(W-30,lc+gapPx/2+3);
+      }
+      t.stroke();
+    }
+  }
+  rebuildTexture();
+
+  let torchX = 40;
+  let torchY = getLineCoord();
+  let running = false;
+  let weaveActive = false;
+  let beadPoints = [];
+  let particles = [];
+  let smoke = [];
+  let animId = null;
+  let lastT = 0;
+  let weaveHistory = [];
+  let torchPathLen = 0;
+  let renderW = null;
+  let heatAccum = 0;
+
+  function restartPass(){
+    const posC = POSITIONS[position];
+    const lc = getLineCoord();
+    if (posC.axis==='v'){
+      torchX = lc;
+      torchY = posC.dir===-1 ? H-40 : 40;
+    } else {
+      torchX = 40;
+      torchY = lc;
+    }
+    torchPathLen = 0;
+    renderW = null;
+    heatAccum = 0;
+    beadPoints = [];
+    particles = [];
+    smoke = [];
+    weaveHistory = [];
+    bctx.clearRect(0,0,W,H);
+    bctx.drawImage(texture,0,0);
+    fctx.clearRect(0,0,W,H);
+  }
+  restartPass();
+
+  function spawnEffects(x,y,m){
+    const rate = m.spatter/10;
+    if (Math.random() < rate*0.9){
+      const n = 1+Math.floor(rate*2);
+      for(let i=0;i<n;i++){
+        particles.push({
+          x, y:y-4,
+          vx:(Math.random()-0.5)*2.6,
+          vy:-(Math.random()*2.6+0.6),
+          life:1, sz:1+Math.random()*2
+        });
+      }
+    }
+    if (Math.random()<0.35){
+      smoke.push({x:x+(Math.random()-0.5)*10, y:y-8, vy:-0.25-Math.random()*0.2, life:1, sz:4+Math.random()*6});
+    }
+    if (m.gravity>0.3){
+      const dripChance = m.gravity*clamp((m.heatInput-1.1)/1.5,0,1)*0.12;
+      if (Math.random()<dripChance){
+        particles.push({x, y:y+6, vx:(Math.random()-0.5)*0.6, vy:0.3+Math.random()*0.5, life:1, sz:2.5+Math.random()*2.5, drip:true});
+      }
+    }
+  }
+
+  const runBtn = $('runBtn');
+  runBtn.addEventListener('click', ()=>{
+    running = !running;
+    runBtn.classList.toggle('on', running);
+    $('runLabel').textContent = running ? '용접 정지' : '용접 실행';
+    if (running){
+      if (passDone()) restartPass();
+      lastFrameT = performance.now();
+      if (reduceMotion){
+        runFullPassInstant();
+      } else if (!animId){
+        animId = requestAnimationFrame(loop);
+      }
+    }
+  });
+
+  // ---------------- manual mouse weaving ----------------
+  const SPEED_SCALE = 1.1/6000; // px/ms per (cm/min) — matches auto-mode pxPerMs()
+  const MM_PER_PX = 1/3.1;      // matches bead-width scale used elsewhere
+
+  function canvasPos(evt){
+    const rect = fx.getBoundingClientRect();
+    const x = (evt.clientX-rect.left) * (W/rect.width);
+    const y = (evt.clientY-rect.top) * (H/rect.height);
+    const lc = getLineCoord();
+    if (POSITIONS[position].axis==='v'){
+      return { x: clamp(x, lc-46, lc+46), y: clamp(y, 20, H-20) };
+    }
+    return { x: clamp(x, 30, W-30), y: clamp(y, lc-46, lc+46) };
+  }
+
+  fx.addEventListener('pointerdown', evt=>{
+    if (mode!=='manual') return;
+    evt.preventDefault();
+    fx.setPointerCapture(evt.pointerId);
+    weaveActive = true;
+    weaveHint.classList.remove('show');
+    const pos = canvasPos(evt);
+    const hadPoints = beadPoints.length>0;
+    torchX = pos.x;
+    torchY = pos.y;
+    renderW = null;
+    heatAccum = 0;
+    lastT = performance.now();
+    weaveHistory.push({x:pos.x, y:pos.y, t:lastT});
+    if (hadPoints){
+      // pen-up/pen-down: mark a break so resuming elsewhere doesn't bridge a straight line
+      beadPoints.push({x:pos.x, y:pos.y, w:0, pathAt:torchPathLen, newStroke:true});
+    }
+    if (!animId) animId = requestAnimationFrame(loop);
+  });
+
+  fx.addEventListener('pointermove', evt=>{
+    if (mode!=='manual' || !weaveActive) return;
+    evt.preventDefault();
+    const pos = canvasPos(evt);
+    const t = performance.now();
+    const dt = Math.max(4, t-lastT);
+    const dx = pos.x-torchX, dy = pos.y-torchY;
+    const dist = Math.hypot(dx,dy);
+    if (dist < 0.4) return;
+
+    const speedPxMs = dist/dt;
+    const localTS = clamp(speedPxMs/SPEED_SCALE, 6, 160);
+    model = computeModel(localTS);
+
+    // free bidirectional movement — the torch follows the cursor exactly, forward or back
+    torchX = pos.x;
+    torchY = pos.y;
+    torchPathLen += dist;
+    lastT = t;
+    weaveHistory.push({x:pos.x, y:pos.y, t});
+
+    // dwelling in one spot builds local heat — bead widens/softens gradually instead of snapping
+    const targetWpx = clamp(model.width*3.1, 6, 60);
+    const speedNorm = clamp(speedPxMs/(SPEED_SCALE*35), 0, 2);
+    const dwellSignal = clamp(1-speedNorm, 0, 1);
+    heatAccum += (dwellSignal-heatAccum) * clamp(dt/260, 0, 1);
+    const boosted = targetWpx * (1+heatAccum*0.55);
+    if (renderW==null) renderW = boosted;
+    renderW += (boosted-renderW) * clamp(dt/140, 0, 1);
+
+    const droopY = (model.sagRisk||0)*5;
+    beadPoints.push({x:torchX, y:torchY+droopY, w:renderW, pathAt:torchPathLen, porosityPit: model.porosity && Math.random()<0.05});
+
+    spawnEffects(torchX, torchY, model);
+
+    const stats = computeWeaveStats(weaveHistory);
+    if (stats){
+      $('travelNote').textContent = '측정 이동속도 '+stats.avgTScm.toFixed(0)+' cm/min';
+      const extra = weaveExtraDefects(stats);
+      if (heatAccum>0.72) extra.push({sev:'warn', text:'한 곳에 오래 머물렀습니다 → 국부 과열 · 용락 위험'});
+      renderPanel(model, extra, stats.amplitudeMm);
+      updateWeavePill(stats, true);
+    }
+  });
+
+  function endWeaveStroke(evt){
+    if (mode!=='manual' || !weaveActive) return;
+    weaveActive = false;
+    if (evt && evt.pointerId!=null){
+      try{ fx.releasePointerCapture(evt.pointerId); }catch(e){}
+    }
+    const stats = computeWeaveStats(weaveHistory);
+    if (stats){
+      model = computeModel(stats.avgTScm);
+      renderPanel(model, weaveExtraDefects(stats), stats.amplitudeMm);
+      updateWeavePill(stats, false);
+      $('travelNote').textContent = '평균 이동속도 '+stats.avgTScm.toFixed(0)+' cm/min (패스 완료)';
+    }
+  }
+  fx.addEventListener('pointerup', endWeaveStroke);
+  fx.addEventListener('pointercancel', endWeaveStroke);
+
+  function updateWeavePill(stats, live){
+    const s = stats.score;
+    const cls = s>=75 ? 'ok' : s>=50 ? 'warn' : 'crit';
+    weavePill.className = 'state-pill '+cls;
+    weavePill.textContent = '위빙 '+s+'%'+(live?'':' · 완료');
+  }
+
+  function weaveExtraDefects(stats){
+    const d = [];
+    if (stats.turnCount>=2){
+      if (stats.amplitudeMm < 2.5) d.push({sev:'warn', text:'위빙 폭이 좁습니다 → 사이드월 융합 부족 위험'});
+      else if (stats.amplitudeMm > 15) d.push({sev:'warn', text:'위빙 폭이 과도합니다 → 오버랩 · 냉접 위험'});
+      if (stats.dwellRatio < 0.35) d.push({sev:'warn', text:'가장자리 체류(멈춤)가 부족합니다 → 언더컷 위험'});
+    }
+    if (stats.cv > 0.55) d.push({sev:'warn', text:'이동속도가 불균일합니다 → 비드가 고르지 않을 수 있습니다'});
+    return d;
+  }
+
+  function computeWeaveStats(history){
+    if (history.length < 6) return null;
+    const speeds = [];
+    for(let i=1;i<history.length;i++){
+      const dt = Math.max(1, history[i].t-history[i-1].t);
+      const dx = history[i].x-history[i-1].x, dy = history[i].y-history[i-1].y;
+      speeds.push(Math.hypot(dx,dy)/dt);
+    }
+    const avg = speeds.reduce((a,b)=>a+b,0)/speeds.length;
+    const variance = speeds.reduce((a,b)=>a+(b-avg)*(b-avg),0)/speeds.length;
+    const cv = avg>0 ? Math.sqrt(variance)/avg : 0;
+
+    const ys = history.map(p=>p.y);
+    const amplitudeMm = (Math.max(...ys)-Math.min(...ys))/2*MM_PER_PX;
+
+    let prevDir = 0;
+    const extremaIdx = [];
+    for(let i=2;i<history.length;i++){
+      const dyCur = history[i].y-history[i-1].y;
+      const dir = dyCur>0.3 ? 1 : dyCur<-0.3 ? -1 : 0;
+      if (dir!==0 && prevDir!==0 && dir!==prevDir) extremaIdx.push(i-1);
+      if (dir!==0) prevDir = dir;
+    }
+    let dwellGood = 0;
+    extremaIdx.forEach(idx=>{
+      const localSpeed = speeds[clamp(idx-1,0,speeds.length-1)];
+      if (localSpeed < avg*0.65) dwellGood++;
+    });
+    const dwellRatio = extremaIdx.length ? dwellGood/extremaIdx.length : 0.5;
+
+    const avgTScm = clamp(avg/SPEED_SCALE, 6, 160);
+    const speedScore = clamp(100-cv*140, 0, 100);
+    const ampScore = amplitudeMm<2 ? clamp(amplitudeMm/2*100,0,100)
+                    : amplitudeMm>16 ? clamp(100-(amplitudeMm-16)*8,0,100)
+                    : clamp(100-Math.abs(amplitudeMm-7)*5,0,100);
+    const dwellScore = extremaIdx.length ? dwellRatio*100 : 60;
+    const score = Math.round(clamp(speedScore*0.4+ampScore*0.3+dwellScore*0.3,0,100));
+
+    return {avg, cv, amplitudeMm, turnCount:extremaIdx.length, dwellRatio, avgTScm, score};
+  }
+
+  function passDone(){
+    const posC = POSITIONS[position];
+    return posC.axis==='v'
+      ? (posC.dir===-1 ? torchY<=50 : torchY>=H-50)
+      : (torchX>=W-50);
+  }
+
+  function runFullPassInstant(){
+    let guard = 0;
+    while (!passDone() && guard<20000){ stepPass(16); guard++; }
+    renderStatic();
+    running = false;
+    runBtn.classList.remove('on');
+    $('runLabel').textContent = '용접 실행';
+  }
+
+  function pxPerMs(){
+    // travel speed cm/min -> px/ms, scaled for visual pace
+    return (model.TS*1.1) / 6000;
+  }
+
+  function stepPass(dt){
+    const posC = POSITIONS[position];
+    const speed = pxPerMs();
+    const moved = speed*dt;
+    torchPathLen += moved;
+    if (posC.axis==='v'){ torchY += moved*posC.dir; } else { torchX += moved; }
+
+    const primary = posC.axis==='v' ? torchY : torchX;
+    const targetWpx = clamp(model.width*3.1, 6, 60);
+    if (renderW==null) renderW = targetWpx;
+    renderW += (targetWpx-renderW) * clamp(dt/160, 0, 1);
+    const wave = model.humping ? Math.sin(primary*0.12)*renderW*0.28 : 0;
+    const droopY = (model.sagRisk||0)*7;
+
+    beadPoints.push({x:torchX, y:torchY+droopY, w:renderW+wave, pathAt:torchPathLen, porosityPit: model.porosity && Math.random()<0.03});
+
+    spawnEffects(torchX, torchY, model);
+
+    if (passDone()){
+      running = false;
+      runBtn.classList.remove('on');
+      $('runLabel').textContent = '용접 실행';
+    }
+  }
+
+  function loop(t){
+    const dt = Math.min(48, t-lastFrameT);
+    lastFrameT = t;
+    if (running) stepPass(dt);
+
+    particles.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.vy+=0.09; p.life-=0.025; });
+    particles = particles.filter(p=>p.life>0);
+    smoke.forEach(s=>{ s.y+=s.vy; s.life-=0.01; });
+    smoke = smoke.filter(s=>s.life>0);
+
+    render();
+    animId = requestAnimationFrame(loop);
+    if (!running && !weaveActive && particles.length===0 && smoke.length===0){
+      cancelAnimationFrame(animId);
+      animId = null;
+    }
+  }
+  let lastFrameT = 0;
+
+  function drawBead(ctx){
+    if (beadPoints.length<2) return;
+    for(let i=1;i<beadPoints.length;i++){
+      const a = beadPoints[i-1], b = beadPoints[i];
+      if (b.newStroke) continue; // pen was lifted — don't bridge the gap with a straight line
+      const distBehind = torchPathLen - b.pathAt;
+      const cool = clamp(distBehind/140, 0, 1);
+      const solidify = clamp((distBehind-140)/280, 0, 1); // 0 = still molten, 1 = fused into the plate
+      const steelTone = MATERIALS[material].tone;
+      const c1 = lerpColor([255,243,196], [255,120,60], cool);
+      const col = distBehind<140 ? c1 : lerpColor([255,120,60], steelTone, solidify);
+      // as the bead solidifies it fades toward the plate's own translucency, letting the
+      // brushed-metal grain underneath show through — same material, same texture, same color
+      const alpha = distBehind<140 ? (0.97-cool*0.1) : (0.87-solidify*0.32);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+      ctx.lineWidth = b.w;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.restore();
+
+      // slag crust — thicker/duller for SMAW, a thin self-releasing film for FCAW-G, none for GMAW
+      const slagKind = PROCESSES[process].slag;
+      if (slagKind!=='none' && solidify>0.5){
+        const t = clamp((solidify-0.5)/0.5, 0, 1);
+        ctx.save();
+        ctx.globalAlpha = (slagKind==='thick' ? 0.42 : 0.2) * t;
+        ctx.strokeStyle = '#463a2c';
+        ctx.lineWidth = b.w * (slagKind==='thick' ? 0.9 : 0.62);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (b.porosityPit){
+        ctx.fillStyle = 'rgba(10,6,4,.85)';
+        ctx.beginPath();
+        ctx.arc(b.x, b.y+(Math.random()-0.5)*3, 1.6, 0, Math.PI*2);
+        ctx.fill();
+      }
+      if (model.undercut && i%4===0){
+        ctx.strokeStyle = 'rgba(10,6,4,.5)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y-b.w/2-1);
+        ctx.lineTo(b.x, b.y-b.w/2-1);
+        ctx.moveTo(a.x, a.y+b.w/2+1);
+        ctx.lineTo(b.x, b.y+b.w/2+1);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function lerpColor(a,b,t){
+    return [
+      Math.round(a[0]+(b[0]-a[0])*t),
+      Math.round(a[1]+(b[1]-a[1])*t),
+      Math.round(a[2]+(b[2]-a[2])*t)
+    ];
+  }
+
+  // solidification ripples — chevron marks whose apex points in the direction of travel,
+  // matching real weld-bead scale patterns. Only drawn on metal that has already frozen
+  // (not the fresh molten pool right behind the torch).
+  function drawRipples(ctx){
+    if (beadPoints.length<3) return;
+    const posC = POSITIONS[position];
+    const vertical = posC.axis==='v';
+    const spacing = 11;
+    let nextMark = 0;
+    for(let i=1;i<beadPoints.length;i++){
+      const b = beadPoints[i];
+      if (b.newStroke){ nextMark = b.pathAt+spacing; continue; }
+      const distBehind = torchPathLen - b.pathAt;
+      if (distBehind < 55){ continue; }
+      if (b.pathAt < nextMark) continue;
+      nextMark = b.pathAt + spacing;
+
+      const half = clamp(b.w*0.42, 2, 30);
+      const depth = clamp(b.w*0.18, 1.5, 8);
+      const fade = clamp((distBehind-55)/60, 0.35, 1);
+      ctx.strokeStyle = `rgba(20,10,6,${0.24*fade})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (vertical){
+        const s = posC.dir; // -1 = travelling up
+        ctx.moveTo(b.x-half, b.y+depth*0.3*s*-1);
+        ctx.lineTo(b.x, b.y-depth*0.7*s);
+        ctx.lineTo(b.x+half, b.y+depth*0.3*s*-1);
+      } else {
+        ctx.moveTo(b.x-depth*0.3, b.y-half);
+        ctx.lineTo(b.x+depth*0.7, b.y);
+        ctx.lineTo(b.x-depth*0.3, b.y+half);
+      }
+      ctx.stroke();
+    }
+  }
+
+  function render(){
+    bctx.clearRect(0,0,W,H);
+    bctx.drawImage(texture,0,0);
+    drawBead(bctx);
+    drawRipples(bctx);
+
+    fctx.clearRect(0,0,W,H);
+    if (running || weaveActive || particles.length || smoke.length){
+      drawArcAndTorch(fctx);
+    }
+    smoke.forEach(s=>{
+      fctx.fillStyle = `rgba(180,185,190,${0.18*s.life})`;
+      fctx.beginPath();
+      fctx.arc(s.x, s.y, s.sz*(1.4-s.life), 0, Math.PI*2);
+      fctx.fill();
+    });
+    particles.forEach(p=>{
+      fctx.fillStyle = p.drip
+        ? `rgba(255,100,50,${p.life})`
+        : `rgba(255,${150+Math.floor(80*p.life)},${60*p.life},${p.life})`;
+      fctx.beginPath();
+      fctx.arc(p.x,p.y,p.sz,0,Math.PI*2);
+      fctx.fill();
+    });
+  }
+
+  function renderStatic(){
+    bctx.clearRect(0,0,W,H);
+    bctx.drawImage(texture,0,0);
+    drawBead(bctx);
+    drawRipples(bctx);
+    fctx.clearRect(0,0,W,H);
+  }
+
+  // MIG/MAG gun — brass contact-tip/nozzle assembly on a gunmetal handle, with the wire itself
+  // tinted per process: copper-bright for solid GMAW wire, duller bronze for flux-cored FCAW-G wire
+  function drawMigGun(ctx, tx, ty, x, tipY){
+    const v = process==='GMAW'
+      ? {wire:'#e3c27c', nozzle:'#c99a52', nozzleDark:'#8a6530'}
+      : {wire:'#9c8058', nozzle:'#8a6f52', nozzleDark:'#5b4a33'};
+    const midX = tx + (x-tx)*0.32, midY = ty + (tipY-ty)*0.14;
+
+    // handle/body (bent gun silhouette)
+    ctx.strokeStyle = '#4a5057';
+    ctx.lineWidth = 11;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(midX, midY);
+    ctx.stroke();
+    ctx.strokeStyle = '#23262b';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(midX, midY);
+    ctx.stroke();
+
+    // brass nozzle / contact-tip assembly
+    ctx.strokeStyle = v.nozzle;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(midX, midY);
+    ctx.lineTo(x, tipY);
+    ctx.stroke();
+    ctx.save();
+    ctx.strokeStyle = v.nozzleDark;
+    ctx.lineWidth = 8;
+    ctx.setLineDash([1,3.4]);
+    ctx.beginPath();
+    ctx.moveTo(midX, midY);
+    ctx.lineTo(x, tipY);
+    ctx.stroke();
+    ctx.restore();
+
+    // protruding wire stick-out, colored for the process's wire type
+    ctx.strokeStyle = v.wire;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x, tipY-6);
+    ctx.lineTo(x, tipY+2);
+    ctx.stroke();
+  }
+
+  // SMAW stick electrode holder — insulated stinger handle + brass jaw, gripping a coated rod
+  // whose flux color follows the selected electrode type (rutile tan vs low-hydrogen grey)
+  function drawStickElectrode(ctx, tx, ty, x, tipY){
+    const coat = electrodeType==='E4316' ? '#c7ccd1' : '#c9a876';
+    const midX = tx + (x-tx)*0.38, midY = ty + (tipY-ty)*0.18;
+
+    // insulated holder handle
+    ctx.strokeStyle = '#1c1c1c';
+    ctx.lineWidth = 12;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(midX, midY);
+    ctx.stroke();
+    ctx.strokeStyle = '#5a2620';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(midX, midY);
+    ctx.stroke();
+
+    // brass jaw clamp
+    ctx.strokeStyle = '#b98a4a';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(midX-5, midY-5); ctx.lineTo(midX+5, midY+5);
+    ctx.moveTo(midX+5, midY-5); ctx.lineTo(midX-5, midY+5);
+    ctx.stroke();
+
+    // bare rod, flux-coated — bright near the arc where the coating has burned back
+    ctx.strokeStyle = coat;
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(midX, midY);
+    ctx.lineTo(x, tipY+7);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffd9a0';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(x, tipY+9);
+    ctx.lineTo(x, tipY-2);
+    ctx.stroke();
+  }
+
+  function drawArcAndTorch(ctx){
+    const angleRad = (model.Angle/20)*0.35;
+    const tipY = torchY-14;
+    const torchTopX = torchX - Math.sin(angleRad)*70;
+    const torchTopY = tipY - 76;
+
+    if (process==='SMAW') drawStickElectrode(ctx, torchTopX, torchTopY, torchX, tipY);
+    else drawMigGun(ctx, torchTopX, torchTopY, torchX, tipY);
+
+    // arc jitter
+    const jitter = reduceMotion ? 0 : (Math.random()-0.5)*3;
+    const arcLen = clamp(model.I/22, 6, 18);
+
+    // molten pool — sags downward on-screen when gravity + heat input push it out of control.
+    // In vertical travel (3G/3F) gravity keeps a well-run pool small and elongated along the
+    // travel axis rather than the wide trailing teardrop seen in flat/horizontal welding.
+    const vertPool = POSITIONS[position].axis==='v';
+    const poolR = clamp(model.width*(vertPool?1.3:1.6), 6, 24);
+    const droop = (model.sagRisk||0)*7;
+    const poolY = torchY-2+droop;
+    const poolGrad = ctx.createRadialGradient(torchX,poolY,1, torchX,poolY,poolR);
+    poolGrad.addColorStop(0,'rgba(255,250,220,.95)');
+    poolGrad.addColorStop(0.5,'rgba(255,157,61,.75)');
+    poolGrad.addColorStop(1,'rgba(255,90,54,0)');
+    ctx.fillStyle = poolGrad;
+    ctx.beginPath();
+    if (vertPool) ctx.ellipse(torchX, poolY, poolR*0.6, poolR, 0, 0, Math.PI*2);
+    else ctx.ellipse(torchX, poolY, poolR, poolR*0.55, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // arc glow
+    ctx.save();
+    ctx.shadowColor = '#6fd8ff';
+    ctx.shadowBlur = 18;
+    ctx.strokeStyle = '#eaffff';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(torchX+jitter*0.3, tipY);
+    ctx.lineTo(torchX+jitter, tipY-arcLen*0.5);
+    ctx.lineTo(torchX-jitter*0.6, tipY-arcLen);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha = .5;
+    ctx.fillStyle = '#bff2ff';
+    ctx.beginPath();
+    ctx.arc(torchX, tipY-arcLen*0.4, arcLen*0.9, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // ---------------- init ----------------
+  renderPositionTabs();
+  applyJointLabels();
+  $('processTip').textContent = PROCESSES[process].tip;
+  $('positionTip').textContent = POSITIONS[position].tip;
+  $('materialTip').textContent = MATERIALS[material].tip;
+  $('electrodeNote').textContent = ELECTRODES[electrodeType].tip;
+  applyProcessUI();
+  updateHintText();
+  update();
+  render();
+})();
+</script>
