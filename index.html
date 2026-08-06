@@ -117,7 +117,7 @@
 
   /* ---------- controls panel ---------- */
   .controls{padding:18px 18px 20px;}
-  .controls h2, .diag h2{
+  .controls h2, .diag h2, .leaderboard h2{
     font-size:11px;
     text-transform:uppercase;
     letter-spacing:.14em;
@@ -127,7 +127,7 @@
     align-items:center;
     gap:8px;
   }
-  .controls h2::after, .diag h2::after{
+  .controls h2::after, .diag h2::after, .leaderboard h2::after{
     content:"";
     flex:1;
     height:1px;
@@ -486,6 +486,41 @@
   .xsec-wrap .cap{font-size:10.5px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.08em;text-align:center;}
   #xsec{border:1px solid var(--border);border-radius:7px;background:#05060a;width:100%;height:auto;}
 
+  /* ---------- leaderboard ---------- */
+  .leaderboard{padding:18px 18px 20px;}
+  .lb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;}
+  .lb-item{
+    display:grid;
+    grid-template-columns:24px 56px 1fr auto;
+    align-items:center;
+    gap:10px;
+    padding:8px 10px;
+    border-radius:6px;
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    font-size:12px;
+  }
+  .lb-rank{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--text-faint);font-weight:700;text-align:center;}
+  .lb-item.lb-top1 .lb-rank{color:var(--safety);}
+  .lb-item.lb-top2 .lb-rank{color:#c9d3da;}
+  .lb-item.lb-top3 .lb-rank{color:#cd8a5c;}
+  .lb-score{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;}
+  .lb-meta{color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .lb-date{color:var(--text-faint);font-size:10.5px;white-space:nowrap;}
+  .lb-empty{color:var(--text-faint);font-size:12.5px;padding:10px;text-align:center;}
+  .lb-item.lb-new{animation:lbPulse 2.2s ease-out;}
+  @keyframes lbPulse{
+    0%{background:var(--accent-dim);border-color:var(--accent);}
+    100%{background:var(--panel-2);border-color:var(--border);}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .lb-item.lb-new{animation:none;background:var(--accent-dim);border-color:var(--accent);}
+  }
+  @media (max-width:480px){
+    .lb-item{grid-template-columns:20px 50px 1fr;}
+    .lb-date{display:none;}
+  }
+
   footer{
     margin-top:28px;
     padding-top:16px;
@@ -646,6 +681,7 @@
             <button class="mode-tab" data-mode="manual" type="button">마우스 위빙</button>
           </div>
           <div class="pill-row">
+            <span class="state-pill idle" id="scorePill">— 점</span>
             <span class="state-pill idle" id="weavePill" style="display:none;">위빙 —</span>
             <span class="state-pill ok" id="statePill">양호</span>
           </div>
@@ -680,6 +716,11 @@
             <canvas id="xsec" width="220" height="170"></canvas>
           </div>
         </div>
+      </div>
+
+      <div class="panel leaderboard">
+        <h2>명예의 전당 (이 기기의 기록)</h2>
+        <ul class="lb-list" id="leaderboardList"></ul>
       </div>
     </div>
   </div>
@@ -930,6 +971,73 @@
     return {I,V,TS,CTWD,Gas,Angle,WFS,rootGap,heatInput,penetration,width,height,defects,spatter,humping,porosity,undercut,gravity,sagRisk,sev,dV};
   }
 
+  // ---------------- scoring ----------------
+  let lastParamScore = 0;
+
+  function computeScore(m, extraDefects){
+    extraDefects = extraDefects || [];
+    const all = m.defects.concat(extraDefects);
+    let score = 100;
+    all.forEach(d=>{ score -= d.sev==='crit' ? 20 : 9; });
+    score -= clamp(Math.abs(m.dV)*0.5, 0, 12);
+    score -= clamp(Math.abs(m.heatInput-1.15)*5, 0, 12);
+    return Math.round(clamp(score, 0, 100));
+  }
+
+  function scoreTier(score){
+    return score>=85 ? 'ok' : score>=60 ? 'warn' : 'crit';
+  }
+
+  function updateScorePill(score){
+    const pill = $('scorePill');
+    pill.className = 'state-pill '+scoreTier(score);
+    pill.textContent = score+'점';
+  }
+
+  // ---------------- leaderboard (stored on this device only) ----------------
+  const LB_KEY = 'weldSimLeaderboard_v1';
+
+  function loadLeaderboard(){
+    try{ return JSON.parse(localStorage.getItem(LB_KEY)||'[]'); }
+    catch(e){ return []; }
+  }
+
+  function renderLeaderboard(newId){
+    const list = loadLeaderboard();
+    const el = $('leaderboardList');
+    el.innerHTML = '';
+    if (!list.length){
+      el.innerHTML = '<li class="lb-empty">아직 저장된 기록이 없습니다 — 패스를 완료하면 자동으로 기록됩니다.</li>';
+      return;
+    }
+    list.forEach((e,i)=>{
+      const li = document.createElement('li');
+      const topCls = i===0?' lb-top1':i===1?' lb-top2':i===2?' lb-top3':'';
+      li.className = 'lb-item'+topCls+(e.id===newId?' lb-new':'');
+      li.innerHTML =
+        '<span class="lb-rank">'+(i+1)+'</span>'+
+        '<span class="lb-score">'+e.score+'점</span>'+
+        '<span class="lb-meta">'+e.proc+' · '+e.pos+' · '+e.joint+' · '+e.mode+'</span>'+
+        '<span class="lb-date">'+e.date+'</span>';
+      el.appendChild(li);
+    });
+  }
+
+  function saveLeaderboardEntry(entry){
+    entry.id = Date.now()+Math.random();
+    const list = loadLeaderboard();
+    list.push(entry);
+    list.sort((a,b)=> b.score-a.score);
+    const trimmed = list.slice(0,20);
+    try{ localStorage.setItem(LB_KEY, JSON.stringify(trimmed)); }catch(e){}
+    renderLeaderboard(entry.id);
+  }
+
+  function recordDateStr(){
+    return new Date().toLocaleDateString('ko-KR',{month:'2-digit',day:'2-digit'})+' '+
+           new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+  }
+
   // ---------------- panel rendering (shared by auto + manual) ----------------
   function renderPanel(m, extraDefects, ampMm){
     extraDefects = extraDefects || [];
@@ -938,6 +1046,9 @@
     $('r-height').innerHTML = m.height.toFixed(1)+'<span class="ru">mm</span>';
     $('r-pen').innerHTML = m.penetration.toFixed(1)+'<span class="ru">mm</span>';
     $('r-amp').innerHTML = (ampMm!=null ? ampMm.toFixed(1) : '—')+'<span class="ru">mm</span>';
+
+    lastParamScore = computeScore(m, extraDefects);
+    updateScorePill(lastParamScore);
 
     const allDefects = m.defects.concat(extraDefects);
     const sev = allDefects.some(d=>d.sev==='crit') ? 'crit' : (allDefects.length ? 'warn' : 'ok');
@@ -1465,6 +1576,8 @@
     bctx.clearRect(0,0,W,H);
     bctx.drawImage(texture,0,0);
     fctx.clearRect(0,0,W,H);
+    const sp = $('scorePill');
+    if (sp){ sp.className = 'state-pill idle'; sp.textContent = '— 점'; }
   }
   restartPass();
 
@@ -1585,6 +1698,7 @@
       const extra = weaveExtraDefects(stats);
       if (heatAccum>0.72) extra.push({sev:'warn', text:'한 곳에 오래 머물렀습니다 → 국부 과열 · 용락 위험'});
       renderPanel(model, extra, stats.amplitudeMm);
+      updateScorePill(Math.round(clamp(lastParamScore*0.6 + stats.score*0.4, 0, 100)));
       updateWeavePill(stats, true);
     }
   });
@@ -1598,9 +1712,22 @@
     const stats = computeWeaveStats(weaveHistory);
     if (stats){
       model = computeModel(stats.avgTScm);
-      renderPanel(model, weaveExtraDefects(stats), stats.amplitudeMm);
+      const extra = weaveExtraDefects(stats);
+      renderPanel(model, extra, stats.amplitudeMm);
+      const blended = Math.round(clamp(lastParamScore*0.6 + stats.score*0.4, 0, 100));
+      updateScorePill(blended);
       updateWeavePill(stats, false);
       $('travelNote').textContent = '평균 이동속도 '+stats.avgTScm.toFixed(0)+' cm/min (패스 완료)';
+      if (weaveHistory.length>=20){
+        saveLeaderboardEntry({
+          score: blended,
+          proc: PROCESSES[process].label,
+          pos: POSITIONS[position].short,
+          joint: JOINT_TYPES[jointType].label,
+          mode: '위빙',
+          date: recordDateStr()
+        });
+      }
     }
   }
   fx.addEventListener('pointerup', endWeaveStroke);
@@ -1708,6 +1835,14 @@
       running = false;
       runBtn.classList.remove('on');
       $('runLabel').textContent = '용접 실행';
+      saveLeaderboardEntry({
+        score: lastParamScore,
+        proc: PROCESSES[process].label,
+        pos: POSITIONS[position].short,
+        joint: JOINT_TYPES[jointType].label,
+        mode: '자동',
+        date: recordDateStr()
+      });
     }
   }
 
@@ -2024,6 +2159,7 @@
   $('electrodeNote').textContent = ELECTRODES[electrodeType].tip;
   applyProcessUI();
   updateHintText();
+  renderLeaderboard();
   update();
   render();
 })();
