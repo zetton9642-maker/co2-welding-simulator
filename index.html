@@ -667,7 +667,7 @@
       <button class="run-btn" id="runBtn"><span class="run-dot"></span><span id="runLabel">용접 실행</span></button>
       <button class="reset-btn" id="resetWeaveBtn" style="display:none;">위빙 패스 초기화</button>
       <div class="hint-box" id="manualHintBox" style="display:none;">
-        캔버스를 <b>클릭한 채로</b> 좌우로 흔들며 오른쪽으로 드래그하면 실제 손동작 속도와 위빙 궤적이 비드에 반영됩니다. 손을 떼면 일시정지, 다시 누르면 이어서 진행됩니다.
+        캔버스에 표시되는 <b>점선 가이드라인</b>을 따라 클릭한 채로 드래그하세요. 파란 점마다 살짝 멈췄다 방향을 바꾸면 사이드월 융합이 좋아집니다. 손을 떼면 일시정지, 다시 누르면 이어서 진행됩니다.
       </div>
     </div>
 
@@ -692,7 +692,7 @@
           <div class="weave-hint" id="weaveHint">
             <div class="weave-hint-inner">
               <strong id="weaveHintTitle">여기를 클릭한 채로 좌우로 흔들며 오른쪽으로 드래그하세요</strong>
-              <span>실제 이동속도와 위빙 폭·리듬이 비드 형상과 결함 판정에 그대로 반영됩니다. 되돌아가거나 멈춰도 그대로 반영됩니다.</span>
+              <span>점선 가이드라인(노란 점 = 시작 위치, 파란 점 = 정지 지점)을 따라 그리면 적정 위빙 폭·리듬을 익힐 수 있습니다. 실제 이동속도와 궤적이 비드 형상과 결함 판정에 그대로 반영됩니다.</span>
             </div>
           </div>
         </div>
@@ -1139,6 +1139,7 @@
     $('travelLabel').textContent = isManual ? '용접속도 (마우스로 측정)' : '용접속도 (Travel Speed)';
     $('travelNote').textContent = '';
 
+    rebuildTexture();
     restartPass();
     if (isManual){
       weaveHint.classList.add('show');
@@ -1539,6 +1540,56 @@
       }
       t.stroke();
     }
+
+    if (mode==='manual') drawWeaveGuide(t, lc, axisV);
+  }
+
+  // manual mode only — a faint dashed target path showing the recommended weave rhythm
+  // (~7mm amplitude, pause-and-reverse at each edge) for the learner to trace by hand
+  function drawWeaveGuide(t, lc, axisV){
+    const posC = POSITIONS[position];
+    const ampPx = 22;
+    const period = 56;
+    const margin = axisV ? 22 : 34;
+    const len = (axisV ? H : W) - margin*2;
+
+    function pointAt(dist){
+      const off = Math.sin((dist/period)*Math.PI*2)*ampPx;
+      if (axisV){
+        const y = posC.dir===-1 ? (H-margin)-dist : margin+dist;
+        return {x:lc+off, y};
+      }
+      return {x:margin+dist, y:lc+off};
+    }
+
+    t.save();
+    t.setLineDash([2,5]);
+    t.lineWidth = 1.6;
+    t.strokeStyle = 'rgba(111,216,255,.42)';
+    t.beginPath();
+    for(let d=0; d<=len; d+=3){
+      const p = pointAt(d);
+      if (d===0) t.moveTo(p.x,p.y); else t.lineTo(p.x,p.y);
+    }
+    t.stroke();
+    t.setLineDash([]);
+
+    // dwell markers at each turnaround — pause briefly here for good sidewall fusion
+    t.fillStyle = 'rgba(111,216,255,.55)';
+    for(let d=period/4; d<=len; d+=period/2){
+      const p = pointAt(d);
+      t.beginPath();
+      t.arc(p.x,p.y,2.6,0,Math.PI*2);
+      t.fill();
+    }
+
+    // start marker
+    const s = pointAt(0);
+    t.fillStyle = 'rgba(255,204,0,.9)';
+    t.beginPath();
+    t.arc(s.x,s.y,4,0,Math.PI*2);
+    t.fill();
+    t.restore();
   }
   rebuildTexture();
 
